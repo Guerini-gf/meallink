@@ -15,6 +15,13 @@
       "when": 1795991088698,
       "tag": "0001_enforce_delivery_time_window",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795991145834,
+      "tag": "0002_restrict_allergens_select",
+      "breakpoints": true
     }
   ]
 }
