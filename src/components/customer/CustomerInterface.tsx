@@ -13,6 +13,14 @@ import { toast } from "sonner";
 import { Calendar, UtensilsCrossed, CheckCircle2, AlertTriangle, ChevronRight } from "lucide-react";
 import { saveSnapshot, loadSnapshot, queueOrder, flushPendingOrders, getPendingOrders, isNetworkError } from "@/lib/offlineOrders";
 import { MealAdvisor } from "./MealAdvisor";
+import {
+  DELIVERY_MIN,
+  DELIVERY_MAX,
+  DELIVERY_STEP,
+  DEFAULT_DELIVERY_TIME,
+  isWithinDeliveryWindow,
+  clampToDeliveryWindow,
+} from "@/lib/deliveryWindow";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 interface Allergen { id: string; name: string; icon: string | null; }
@@ -43,7 +51,7 @@ export const CustomerInterface = () => {
   const [selectedDishes, setSelectedDishes] = useState<string[]>([]);
   const [isTakeaway, setIsTakeaway] = useState(false);
   const [takeawayTime, setTakeawayTime] = useState("12:30");
-  const [deliveryTime, setDeliveryTime] = useState("12:30");
+  const [deliveryTime, setDeliveryTime] = useState(DEFAULT_DELIVERY_TIME);
   const [notes, setNotes] = useState("");
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(true);
@@ -186,7 +194,7 @@ export const CustomerInterface = () => {
         setSelectedDishes(existingOrder.selected_dishes);
         setIsTakeaway(existingOrder.is_takeaway || false);
         setTakeawayTime(existingOrder.takeaway_time || "12:30");
-        setDeliveryTime(((existingOrder as any).delivery_time || "12:30").slice(0, 5));
+        setDeliveryTime(clampToDeliveryWindow((existingOrder as any).delivery_time));
         setNotes(existingOrder.notes || "");
         setFeedback(existingOrder.feedback || "");
       }
@@ -196,6 +204,10 @@ export const CustomerInterface = () => {
   const handleSubmitOrder = async () => {
     if (selectedDishes.length === 0) { toast.error("Seleziona almeno un piatto"); return; }
     if (!tomorrowMenu) { toast.error("Menu di domani non disponibile"); return; }
+    if (!isWithinDeliveryWindow(deliveryTime)) {
+      toast.error(`Orario di consegna non valido: scegli tra ${DELIVERY_MIN} e ${DELIVERY_MAX}`);
+      return;
+    }
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) return;
@@ -462,7 +474,7 @@ export const CustomerInterface = () => {
                 <div className="flex items-center gap-2 p-3 border rounded-lg">
                   <Label htmlFor="deliveryTime" className="font-semibold">Orario di consegna</Label>
                   <Input
-                    id="deliveryTime" type="time" value={deliveryTime} min="11:00" max="15:00" step={900}
+                    id="deliveryTime" type="time" value={deliveryTime} min={DELIVERY_MIN} max={DELIVERY_MAX} step={DELIVERY_STEP}
                     onChange={(e) => setDeliveryTime(e.target.value)}
                     disabled={!canOrder}
                     className="ml-auto w-32"
