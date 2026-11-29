@@ -41,7 +41,30 @@ export async function registerPWA() {
     return;
   }
   try {
-    await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    const hadController = !!navigator.serviceWorker.controller;
+    const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+
+    // Check for a new version when the app returns to foreground and every 30 min,
+    // so installed home-screen apps update without reinstalling.
+    const check = () => {
+      if (navigator.onLine) reg.update().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") check();
+    });
+    window.setInterval(check, 30 * 60 * 1000);
+
+    // When a new version takes control, offer a one-tap reload instead of forcing it.
+    let notified = false;
+    navigator.serviceWorker.addEventListener("controllerchange", async () => {
+      if (!hadController || notified) return;
+      notified = true;
+      const { toast } = await import("sonner");
+      toast("Nuova versione dell'app disponibile", {
+        duration: Infinity,
+        action: { label: "Aggiorna", onClick: () => window.location.reload() },
+      });
+    });
   } catch (err) {
     console.warn("[PWA] service worker registration failed", err);
   }
